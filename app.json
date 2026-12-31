@@ -1,0 +1,31 @@
+{
+  "expo": {
+    "name": "Patio",
+    "slug": "patio-community",
+    "scheme": "patio",
+    "version": "1.0.0",
+    "orientation": "portrait",
+    "userInterfaceStyle": "light",
+    "icon": "./assets/icon.png",
+    "ios": {
+      "bundleIdentifier": "com.patio.community",
+      "supportsTablet": true
+    },
+    "android": {
+      "package": "com.patio.community",
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#214C3A"
+      }
+    },
+    "plugins": [
+      "expo-router",
+      "expo-notifications",
+      "expo-asset"
+    ],
+    "platforms": [
+      "ios",
+      "android"
+    ]
+  }
+}
