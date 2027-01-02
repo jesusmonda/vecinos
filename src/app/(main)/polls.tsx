@@ -5,42 +5,44 @@ import { color } from '@/components/theme';
 import { Badge, Button, Card, Section, T } from '@/components/ui';
 import { visibleProperties } from '@/data/access';
 import type { Poll } from '@/data/model';
-import { updateEntry, useDemo } from '@/data/store';
+import { updateEntry } from '@/data/entries';
+import { InlineBack } from '@/components/navigation';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
 import { atDay, dateTime, isClosed, offsetDay } from '@/data/time';
 
 import { DateAndTime } from '@/components/date-field';
-import { AddEntryButton, EntryForm, EntryList, EntrySummary } from '@/components/entries';
-import { Page, PageTitle } from '@/components/page';
+import { EntryForm, EntryList, EntrySummary } from '@/components/entries';
+import { Page } from '@/components/page';
 import { useEntries } from '@/data/use-entries';
 
-export default function PollsPage() {
-  const { entries, selected, canCreate, creating, open, close, publish } = useEntries('polls');
+export default function PollsPageScreen() {
+  const { change, data, properties, role, scope, user } = useScreenState();
+  const { entries, selected, creating, close, publish } = useEntries('polls', { data, scope, role, change });
   const openPolls = entries.filter(poll => !isClosed(poll.end));
   const history = entries.filter(poll => isClosed(poll.end));
 
-  return <Page key={selected?.id}>
+  return <><InlineBack /><Page key={selected?.id}>
     {selected ? <>
-      <EntrySummary kind="polls" entry={selected} />
-      <PollDetail key={selected.id} poll={selected} />
+      <EntrySummary houses={data.properties} kind="polls" entry={selected} />
+      <PollDetail change={change} data={data} properties={properties} role={role} scope={scope} key={selected.id} poll={selected} />
     </> : <>
-      <PageTitle feature="polls" action={canCreate && <AddEntryButton kind="polls" onPress={open} />} />
       <Section title="Votaciones abiertas">
         <EntryList kind="polls" entries={openPolls} detail={poll => 'Cierre · ' + dateTime(poll.end)} end={() => <Badge>Abierta</Badge>} />
       </Section>
       <Section title="Histórico de resultados">
         <EntryList kind="polls" entries={history} detail={poll => 'Cierre · ' + dateTime(poll.end)} end={() => <Badge tone="neutral">Finalizada</Badge>} />
       </Section>
-      {creating && <PollForm close={close} publish={poll => publish(poll, { text: 'Encuesta abierta a votación.' })} />}
+      {creating && <PollForm properties={properties} scope={scope} user={user} close={close} publish={poll => publish(poll, { text: 'Encuesta abierta a votación.' })} />}
     </>}
-  </Page>;
+  </Page></>;
 }
 
-function PollForm({ close, publish }: { close: () => void; publish: (poll: Poll) => void }) {
+function PollForm({ close, publish, scope, user , properties }: { close: () => void; publish: (poll: Poll) => void; } & Pick<ScreenState, 'scope' | 'user'> & { properties: ScreenState['properties'] }) {
   const [end, setEnd] = useState(() => atDay(offsetDay(1), '18:00').toISOString());
   const [choices, setChoices] = useState('');
   const [privacy, setPrivacy] = useState<'anonymous' | 'named'>('anonymous');
 
-  return <EntryForm kind="polls" close={close} submit={entry => {
+  return <EntryForm properties={properties} scope={scope} user={user} kind="polls" close={close} submit={entry => {
     const choicesList = choices.split('\n').map(option => option.trim()).filter(Boolean);
     if (choicesList.length < 2 || new Set(choicesList.map(option => option.toLowerCase())).size !== choicesList.length) {
       return 'Añade al menos dos opciones distintas.';
@@ -56,8 +58,7 @@ function PollForm({ close, publish }: { close: () => void; publish: (poll: Poll)
   </EntryForm>;
 }
 
-function Results({ poll }: { poll: Poll }) {
-  const { data } = useDemo();
+function Results({ poll, data }: { poll: Poll; } & Pick<ScreenState, 'data'>) {
   const total = poll.counts.reduce((sum, count) => sum + count, 0);
   return <Section title="Resultados">
     <Card style={{ gap: 11, padding: 16 }}>
@@ -80,8 +81,7 @@ function Results({ poll }: { poll: Poll }) {
   </Section>;
 }
 
-function PollDetail({ poll }: { poll: Poll }) {
-  const { role, scope, change, properties } = useDemo();
+function PollDetail({ poll, change, data, properties, role, scope }: { poll: Poll; } & Pick<ScreenState, 'change' | 'data' | 'properties' | 'role' | 'scope'>) {
   const [choice, setChoice] = useState('');
   const [propertyId, setPropertyId] = useState('');
   const [closed, setClosed] = useState(() => isClosed(poll.end));
@@ -125,7 +125,7 @@ function PollDetail({ poll }: { poll: Poll }) {
       <T tint={color.muted}>Cierre · {dateTime(poll.end)}</T>
       {!closed && <T variant="small" tint={color.muted}>Los resultados estarán disponibles al cerrar la encuesta.</T>}
     </Card>
-    {closed ? <Results poll={poll} /> : role === 'owner' && <Section title="Emitir un voto">
+    {closed ? <Results data={data} poll={poll} /> : role === 'owner' && <Section title="Emitir un voto">
       <Card style={{ gap: 14, padding: 16 }}>
         {!property ? <T>Ya has votado por todas tus viviendas.</T> : <>
           <Select label="Vivienda" value={property.id} onChange={setPropertyId} options={eligible.map(item => ({ value: item.id, label: item.label }))} />

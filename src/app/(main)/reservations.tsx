@@ -1,23 +1,22 @@
-import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
-import { View, useWindowDimensions } from 'react-native';
+import { useLocalSearchParams } from 'expo-router';
+import { View } from 'react-native';
 import { DateField } from '@/components/date-field';
 import { Select, Sheet } from '@/components/forms';
-import { Page, PageTitle } from '@/components/page';
+import { Page } from '@/components/page';
 import { color } from '@/components/theme';
 import { Badge, Button, Card, Empty, IconTile, Row, Section, T } from '@/components/ui';
 import { inScope, visibleProperties } from '@/data/access';
 import { openingHours, spaces } from '@/data/catalog';
 import type { Space, Reservation } from '@/data/model';
-import { useDemo } from '@/data/store';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
 import { atDay, dayKey, formatDate, id } from '@/data/time';
 
 function slotTime(date: string, time: string) {
   return atDay(date, time).getTime();
 }
 
-function Book({ space, close }: { space: Space; close: () => void }) {
-  const { data, scope, role, properties, change } = useDemo();
+function Book({ space, close, change, data, properties, role, scope }: { space: Space; close: () => void; } & Pick<ScreenState, 'change' | 'data' | 'properties' | 'role' | 'scope'>) {
   const [day, setDay] = useState(dayKey());
   const [time, setTime] = useState('');
   const [propertyId, setPropertyId] = useState(properties[0]?.id ?? '');
@@ -42,12 +41,11 @@ function Book({ space, close }: { space: Space; close: () => void }) {
   </Sheet>;
 }
 
-export default function ReservationsPage() {
+export default function ReservationsPageScreen() {
+  const { change, data, properties, role, scope } = useScreenState();
   const { target } = useLocalSearchParams<{ target?: string }>();
-  const { data, scope, role, properties, change } = useDemo();
   const [space, setSpace] = useState<Space>();
   const [cancel, setCancel] = useState<Reservation>();
-  const desktop = useWindowDimensions().width >= 700;
   const reservations = inScope(data.reservations, scope)
     .filter(item => properties.some(property => property.id === item.propertyId))
     .sort((a, b) => `${a.date}${a.time}`.localeCompare(`${b.date}${b.time}`));
@@ -62,9 +60,8 @@ export default function ReservationsPage() {
   }
 
   return <Page>
-    <PageTitle feature='reservations' />
     <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 10 }}>
-      {spaces.map(item => <Card key={item.id} style={{ flexBasis: desktop ? '23%' : '46%', flexGrow: 1, padding: 14, gap: 8 }}>
+      {spaces.map(item => <Card key={item.id} style={{ flexBasis: '46%', flexGrow: 1, padding: 14, gap: 8 }}>
         <IconTile icon={item.icon} tone="purple" />
         <T variant="title">{item.name}</T>
         <T variant="small" tint={color.muted}>{item.detail}</T>
@@ -75,7 +72,7 @@ export default function ReservationsPage() {
       {upcoming.length ? <Card>{upcoming.map(item => row(item, true))}</Card> : <Empty title="Sin reservas próximas" icon="clock" />}
     </Section>
     {earlier.length > 0 && <Section title="Histórico de reservas"><Card>{earlier.map(item => row(item, false))}</Card></Section>}
-    {space && <Book space={space} close={() => setSpace(undefined)} />}
+    {space && <Book change={change} data={data} properties={properties} role={role} scope={scope} space={space} close={() => setSpace(undefined)} />}
     {cancel && <Sheet title="Cancelar reserva" close={() => setCancel(undefined)}>
       <T>¿Quieres liberar el turno de las {cancel.time} del {formatDate(cancel.date)}?</T>
       <Button label="Cancelar reserva" variant="danger" onPress={() => {

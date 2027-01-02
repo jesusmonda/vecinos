@@ -1,14 +1,25 @@
 import { scopeFeatures } from './catalog';
-import type { DemoData, Feature, Role, Scope } from './model';
+import type { DemoData, Feature, Property, Role, Scope, Thread } from './model';
 
-export const ownerEmail = 'lucia@demo.patio';
+export const ownerEmail = 'lucia@example.com';
+export const administrationName = 'Administración';
 export const users = {
   owner: { name: 'Lucía Martín', initials: 'LM', label: 'Propietaria' },
-  admin: { name: 'Diego Ruiz', initials: 'DR', label: 'Administrador' },
+  admin: { name: administrationName, initials: 'A', label: 'Administración' },
 };
 
 export function normalizeEmail(email: string) {
   return email.trim().toLowerCase();
+}
+
+export function unitLabel(label: string) {
+  return label.replace(/^Bloque [^·]+ · /, '');
+}
+
+export function houseAuthor(author: string, properties: Property[], propertyId?: string) {
+  const matches = properties.filter(property => normalizeEmail(property.owner) === normalizeEmail(author));
+  const house = matches.find(property => property.id === propertyId) ?? matches[0];
+  return unitLabel(house?.label ?? author);
 }
 
 export function isGlobal(scope: Scope) {
@@ -36,18 +47,40 @@ export function visibleScopes(data: DemoData, role: Role) {
 
 export function visibleNotices(data: DemoData, role: Role, scope: Scope) {
   const properties = visibleProperties(data, role, scope);
-  return data.notices.filter(notice => notice.scope === scope && (
+  return data.notices.filter(notice => notice.feature !== 'private-chat' && notice.feature !== 'chats' &&
+    notice.scope === scope && (
     !notice.propertyId || properties.some(property => property.id === notice.propertyId)
   ));
 }
 
+export function hasUnreadMessages(thread: Thread, role: Role) {
+  const last = thread.messages.at(-1);
+  if (!last || last.sender === users[role].name) return false;
+  const readId = thread.readThrough?.[role];
+  return !readId || last.id !== readId;
+}
+
 export function visibleThreads(data: DemoData, role: Role, scope: Scope, privateChat: boolean) {
   const properties = visibleProperties(data, role, scope);
-  return data.threads.filter(thread => thread.scope === scope && (
+  return data.threads.filter(thread => !thread.participants && thread.scope === scope && (
     privateChat
       ? properties.some(property => property.id === thread.propertyId)
       : !thread.propertyId
   ));
+}
+
+export const communityGroupName = 'Grupo de la comunidad';
+
+export function residenceName(data: DemoData, scope: Scope) {
+  const community = data.communities[scope];
+  return (community.parent && data.communities[community.parent]?.name) || community.name;
+}
+
+export function communityThread(data: DemoData, scope: Scope) {
+  const groups = data.threads.filter(thread => thread.scope === scope && !thread.propertyId && !thread.participants);
+  return groups.find(thread => thread.title === communityGroupName || thread.id === 't1' || thread.id === 't2')
+    ?? groups.find(thread => thread.title === `Vecinos de ${data.communities[scope]?.name}`)
+    ?? groups[0];
 }
 
 export function inScope<T extends { scope: Scope }>(entries: T[], scope: Scope) {

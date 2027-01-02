@@ -1,43 +1,51 @@
-import { router, Stack, usePathname } from 'expo-router';
-import { useState } from 'react';
-import { Platform, useWindowDimensions } from 'react-native';
-import { CommunitySheet, Shell } from '@/components/shell';
-import { go } from '@/components/navigation';
-import { color } from '@/components/theme';
-import { isGlobal, visibleNotices } from '@/data/access';
+import { router, Stack, useGlobalSearchParams, usePathname } from 'expo-router';
+import { Shell } from '@/components/shell';
+import { nativeHeaderOptions, screenTitle } from '@/components/navigation';
+import { createHeaderAction, headerActions } from '@/components/header-actions';
+import { canAccess, isGlobal, visibleNotices } from '@/data/access';
+import { config } from '@/data/entries';
 import { menu, scopeFeatures } from '@/data/catalog';
-import type { Feature } from '@/data/model';
-import { useDemo } from '@/data/store';
+import type { Collection, Feature } from '@/data/model';
+import { useDemo } from '@/data/demo-context';
+import { color } from '@/components/theme';
 
 export default function CommunityLayout() {
-  const { scope, community, data, role } = useDemo();
-  const [chooseScope, setChooseScope] = useState(false);
-  const { width } = useWindowDimensions();
-  const path = usePathname().split('/').filter(Boolean).at(-1) ?? '';
-  const title = path === 'profile' ? 'Perfil de demostración' : path === 'more' ? 'Más' : menu[path as Feature]?.title ?? 'Inicio';
+  const { scope, data, role, properties } = useDemo();
+  const pathname = usePathname();
+  const { from, target } = useGlobalSearchParams<{ from?: string; target?: string }>();
   const global = isGlobal(scope);
-  const mobile = width < 1000;
   const unread = visibleNotices(data, role, scope).some(notice => !notice.readBy.includes(role));
-  const icon = (ios: 'bell' | 'person.crop.circle' | 'building.2', android: number) =>
-    Platform.OS === 'ios' ? ios : android;
-  const screen = (name: string, root = false) => <Stack.Screen key={name} name={name}>
-    {mobile && root && <Stack.Toolbar placement="left">
-      <Stack.Toolbar.Button icon={icon('building.2', require('../../../assets/community.xml'))} accessibilityLabel={`Cambiar comunidad. Actual: ${community.name}`} onPress={() => setChooseScope(true)} />
-    </Stack.Toolbar>}
-    {mobile && <Stack.Toolbar placement="right">
-      <Stack.Toolbar.Button icon={icon('bell', require('../../../assets/notifications.xml'))} accessibilityLabel={unread ? 'Notificaciones, hay avisos sin leer' : 'Notificaciones'} onPress={() => go('notifications')}>
-        {unread && <Stack.Toolbar.Badge>•</Stack.Toolbar.Badge>}
-      </Stack.Toolbar.Button>
-      <Stack.Toolbar.Button icon={icon('person.crop.circle', require('../../../assets/profile.xml'))} accessibilityLabel="Perfil y cambiar rol" onPress={() => router.navigate('/profile')} />
-    </Stack.Toolbar>}
-  </Stack.Screen>;
+  const screen = (name: string) => {
+    const openedFromNotification = pathname === `/${name}` && from === 'notifications' && !!target;
+    const collection = Object.hasOwn(config, name) ? name as Collection : undefined;
+    const canCreate = collection && collection !== 'events' && canAccess(collection, scope) &&
+      (role === 'admin' || collection === 'posts' || collection === 'incidents');
+    const otherCreate = name === 'contacts' && role === 'admin' ? 'Añadir contacto'
+      : name === 'vehicles' && properties.length ? 'Registrar vehículo'
+      : name === 'properties' && role === 'admin' ? 'Incorporar vivienda'
+      : name === 'properties' && properties.length ? 'Invitar inquilino' : undefined;
+    return <Stack.Screen key={name} name={name} options={{ title: screenTitle(name) }}>
+      {openedFromNotification ? null : canCreate ? createHeaderAction(config[collection].create, () => router.setParams({ target: 'new' }))
+        : otherCreate ? createHeaderAction(otherCreate, () => router.setParams({ create: '1' })) : headerActions(unread, undefined, name === 'notifications')}
+    </Stack.Screen>;
+  };
   const ordinaryFeatures = (Object.keys(menu) as Feature[]).filter(name =>
-    name !== 'calendar' && name !== 'chats' && !scopeFeatures.global.includes(name as 'reservations') && !scopeFeatures.block.includes(name as 'meetings' | 'polls' | 'receipts' | 'properties'));
-  return <Shell openScope={() => setChooseScope(true)}>
-    <Stack screenOptions={{ headerShown: mobile, title, headerTintColor: color.green, headerBackButtonDisplayMode: 'minimal', headerLargeTitleEnabled: Platform.OS === 'ios' && mobile && path === 'calendar', headerLargeTitleStyle: { color: color.text }, contentStyle: { backgroundColor: color.background } }}>
-      {screen('(tabs)', true)}
+    name !== 'calendar' && name !== 'chats' && name !== 'subscription' && !scopeFeatures.global.includes(name as 'reservations') && !scopeFeatures.block.includes(name as 'meetings' | 'polls' | 'receipts' | 'properties'));
+  return <Shell>
+    <Stack screenOptions={{
+      ...nativeHeaderOptions,
+      headerLargeTitleEnabled: false,
+      headerTitleAlign: 'left',
+      headerBackButtonDisplayMode: 'minimal',
+    }}>
+      <Stack.Screen name="(tabs)" options={{ headerShown: false }} />
       {ordinaryFeatures.map(name => screen(name))}
       {screen('profile')}
+      <Stack.Screen name="notification-detail" options={{ title: 'Notificación' }} />
+      <Stack.Screen name="chat-conversation" options={{ headerLargeTitleEnabled: false, headerTransparent: false, headerShadowVisible: false, headerStyle: { backgroundColor: color.background } }} />
+      <Stack.Protected guard={role === 'admin'} redirectTo="(tabs)">
+        {screen('subscription')}
+      </Stack.Protected>
       <Stack.Protected guard={!global} redirectTo="(tabs)">
         {scopeFeatures.block.map(name => screen(name))}
       </Stack.Protected>
@@ -45,6 +53,5 @@ export default function CommunityLayout() {
         {scopeFeatures.global.map(name => screen(name))}
       </Stack.Protected>
     </Stack>
-    {chooseScope && <CommunitySheet close={() => setChooseScope(false)} />}
   </Shell>;
 }

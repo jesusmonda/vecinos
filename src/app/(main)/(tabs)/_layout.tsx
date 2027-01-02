@@ -1,14 +1,11 @@
-import { Stack } from 'expo-router';
 import { NativeTabs } from 'expo-router/native-tabs';
-import { useWindowDimensions } from 'react-native';
 import { color } from '@/components/theme';
 
 export default function TabLayout() {
-  const { width } = useWindowDimensions();
-  if (width >= 1000) return <Stack screenOptions={{ headerShown: false }} />;
-
-  return <NativeTabs tintColor={color.green}>
-    <NativeTabs.Trigger name="index">
+  return <NativeTabs tintColor={color.green}
+    iconColor={{ default: color.muted, selected: color.green }}
+    labelStyle={{ default: { color: color.muted }, selected: { color: color.green } }}>
+    <NativeTabs.Trigger name="(home)">
       <NativeTabs.Trigger.Label>Inicio</NativeTabs.Trigger.Label>
       <NativeTabs.Trigger.Icon sf={{ default: 'house', selected: 'house.fill' }} md="home" />
     </NativeTabs.Trigger>

@@ -1,9 +1,10 @@
+import { houseAuthor } from './access';
 import { inScope, canAccess, visibleNotices, visibleProperties, visibleThreads } from './access';
 import { calendarItems } from './calendar';
 import { menu, spaces } from './catalog';
 import { incidentStatuses, receiptStatuses } from './labels';
 import { finances } from './finance';
-import type { DemoData, Feature, Role, Scope } from './model';
+import type { DemoData, Entry, Feature, Role, Scope } from './model';
 import { atDay, dateTime, formatMoney, isClosed } from './time';
 
 type Reference = { feature: Feature; id?: string; title: string };
@@ -85,7 +86,7 @@ export function answerQuestion(question: string, data: DemoData, scope: Scope, r
       const contacts = inScope(data.contacts, scope);
       const specific = contacts.filter(item => normalize(item.role).split(/\s+/).some(word => word.length > 4 && query.includes(word)));
       return answerList(feature, (specific.length ? specific : contacts).slice(0, 5).map(item => ({
-        title: item.name, text: `${item.role} · ${item.phone}`,
+        title: houseAuthor(item.name, data.properties), text: `${item.role} · ${item.phones.join(' · ')}`,
       })));
     }
     case 'finances': {
@@ -118,7 +119,7 @@ export function answerQuestion(question: string, data: DemoData, scope: Scope, r
     case 'documents':
     case 'alerts':
     case 'circulars':
-      return answerList(feature, inScope(data[feature], scope).slice(0, 3));
+      return answerList(feature, inScope<Entry>(data[feature], scope).slice(0, 3));
     default:
       return { text: 'Consulta la agenda o el directorio para encontrar más información.', links: [] };
   }

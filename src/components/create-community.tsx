@@ -1,9 +1,9 @@
 import { useState } from 'react';
 import { ErrorText, Field, Select, Sheet, options } from '@/components/forms';
 import { Button, T } from '@/components/ui';
-import { isGlobal } from '@/data/access';
+import { communityGroupName, isGlobal } from '@/data/access';
 import type { Scope } from '@/data/model';
-import { useDemo } from '@/data/store';
+import { useDemo } from '@/data/demo-context';
 import { id } from '@/data/time';
 
 export function CreateCommunity({ close, created }: { close: () => void; created: (scope: Scope) => void }) {
@@ -25,8 +25,8 @@ export function CreateCommunity({ close, created }: { close: () => void; created
       return {
         ...current,
         communities: { ...current.communities, [scope]: community },
-        contacts: [...current.contacts, { id: id(), scope, name: 'Diego Ruiz', role: 'Administrador de fincas', phone: '+34 910 000 101', icon: 'briefcase' }],
-        threads: [...current.threads, { id: id(), scope, title: `Vecinos de ${community.name}`, icon: 'users', messages: [] }],
+        contacts: [...current.contacts, { id: id(), scope, name: 'Administración', role: 'Administración de fincas', phones: ['+34 910 000 101', '+34 910 000 110'], icon: 'briefcase' }],
+        threads: [...current.threads, { id: id(), scope, title: communityGroupName, icon: 'users', messages: [] }],
       };
     }, 'Comunidad creada');
     if (success) created(scope);

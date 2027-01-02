@@ -3,14 +3,15 @@ import { useState } from 'react';
 import { inScope, canAccess } from './access';
 import type { Collection, Collections } from './model';
 import { scheduleNotice } from './notifications';
-import { appendEntry, prependNotice, useDemo } from './store';
+import { appendEntry, prependNotice } from '@/data/entries';
+import { type ScreenState } from '@/data/use-screen-state';
 import { id } from './time';
 
-export function useEntries<K extends Collection>(collection: K) {
+export function useEntries<K extends Collection>(collection: K, { data, scope, role, change }: Pick<ScreenState, 'data' | 'scope' | 'role' | 'change'>) {
   const { target } = useLocalSearchParams<{ target?: string }>();
-  const { data, scope, role, change } = useDemo();
   const [creating, setCreating] = useState(false);
-  const entries = inScope(data[collection] as Collections[K][number][], scope);
+  const entries = inScope(data[collection] as Collections[K][number][], scope)
+    .sort((a, b) => b.created.localeCompare(a.created));
   const selected = entries.find(entry => entry.id === target);
   const canCreate = (collection === 'events' || canAccess(collection, scope)) &&
     (role === 'admin' || collection === 'posts' || collection === 'incidents');
@@ -33,7 +34,11 @@ export function useEntries<K extends Collection>(collection: K) {
     if (!saved) return;
     if (notice?.mobile) void scheduleNotice(entry.title, entry.text);
     setCreating(false);
-    router.setParams({ target: entry.id });
+    if (collection === 'events') {
+      router.setParams({ target: entry.id });
+    } else {
+      router.setParams({ target: entry.id, inline: '1' });
+    }
   }
 
   return { entries, selected, canCreate, creating: canCreate && (creating || target === 'new'), open: () => setCreating(true), close, publish };

@@ -1,33 +1,34 @@
-import { AddEntryButton, EntryForm, EntryList, EntrySummary } from '@/components/entries';
-import { Page, PageTitle } from '@/components/page';
+import { EntryForm, EntryList, EntrySummary } from '@/components/entries';
+import { View, StyleSheet } from 'react-native';
+import { Page } from '@/components/page';
 import { color } from '@/components/theme';
-import { Badge, Button, Card, T } from '@/components/ui';
+import { Button, Icon, T } from '@/components/ui';
 import { normalizeEmail, ownerEmail, visibleProperties } from '@/data/access';
 import type { Circular } from '@/data/model';
-import { updateEntry, useDemo } from '@/data/store';
-import { formatDate } from '@/data/time';
+import { updateEntry } from '@/data/entries';
+import { InlineBack } from '@/components/navigation';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
+import { relativeTime } from '@/data/time';
 import { useEntries } from '@/data/use-entries';
 
-export default function CircularsPage() {
-  const { role } = useDemo();
-  const { entries, selected, canCreate, creating, open, close, publish } = useEntries('circulars');
+export default function CircularsPageScreen() {
+  const { change, data, role, scope, user , properties } = useScreenState();
+  const { entries, selected, creating, close, publish } = useEntries('circulars', { data, scope, role, change });
 
-  return <Page key={selected?.id}>
+  return <><InlineBack /><Page key={selected?.id}>
     {selected ? <>
-      <EntrySummary kind="circulars" entry={selected} />
-      <CircularDetail circular={selected} />
+      <EntrySummary houses={data.properties} kind="circulars" entry={selected} />
+      <CircularDetail change={change} data={data} role={role} scope={scope} circular={selected} />
     </> : <>
-      <PageTitle feature="circulars" action={canCreate && <AddEntryButton kind="circulars" onPress={open} />} />
       <EntryList kind="circulars" entries={entries}
-        detail={entry => role === 'owner' && !entry.readers.includes(role) ? 'Lectura pendiente' : formatDate(entry.created)} />
-      {creating && <EntryForm kind="circulars" close={close}
+        detail={entry => role === 'owner' && !entry.readers.includes(role) ? 'Lectura pendiente' : relativeTime(entry.created)} />
+      {creating && <EntryForm properties={properties} scope={scope} user={user} kind="circulars" close={close}
         submit={entry => publish({ ...entry, readers: ['admin'] }, { text: entry.text, mobile: true })} />}
     </>}
-  </Page>;
+  </Page></>;
 }
 
-function CircularDetail({ circular }: { circular: Circular }) {
-  const { data, role, scope, change } = useDemo();
+function CircularDetail({ circular, change, data, role, scope }: { circular: Circular; } & Pick<ScreenState, 'change' | 'data' | 'role' | 'scope'>) {
   const read = circular.readers.includes(role);
   const owners = [...new Set(visibleProperties(data, 'admin', scope).map(property => normalizeEmail(property.email)))];
   const confirmed = owners.includes(ownerEmail) && circular.readers.includes('owner') ? 1 : 0;
@@ -43,10 +44,25 @@ function CircularDetail({ circular }: { circular: Circular }) {
       };
     }, 'Lectura confirmada');
   }
-  return <Card style={{ padding: 16, alignItems: 'flex-start', gap: 8 }}>
-    {role === 'admin'
-      ? <><T variant="title">Confirmaciones de lectura</T><T tint={color.muted}>{confirmed} de {owners.length} propietarios</T>
-        {confirmed > 0 && <Badge>Lucía Martín</Badge>}</>
-      : read ? <Badge>Lectura confirmada</Badge> : <Button label="Confirmar lectura" icon="check-circle" onPress={confirm} />}
-  </Card>;
+  if (role !== 'admin') return read
+    ? <View style={styles.status}><Icon name="check-circle" tint={color.green} size={18} /><T tint={color.green}>Lectura confirmada</T></View>
+    : <Button label="Confirmar lectura" icon="check-circle" onPress={confirm} />;
+  const progress = owners.length ? confirmed / owners.length : 0;
+  return <View style={styles.section}>
+    <View style={styles.status}>
+      <Icon name="check-circle" tint={color.green} size={19} />
+      <T variant="title">Lecturas confirmadas</T>
+    </View>
+    <T variant="small" tint={color.muted}>{confirmed} de {owners.length} propietarios</T>
+    <View accessibilityRole="progressbar" accessibilityValue={{ min: 0, max: Math.max(owners.length, 1), now: confirmed }} style={styles.track}>
+      <View style={[styles.fill, { width: `${progress * 100}%` }]} />
+    </View>
+  </View>;
 }
+
+const styles = StyleSheet.create({
+  section: { gap: 8 },
+  status: { flexDirection: 'row', alignItems: 'center', gap: 7 },
+  track: { height: 5, borderRadius: 3, backgroundColor: color.line, overflow: 'hidden' },
+  fill: { height: '100%', backgroundColor: color.green, borderRadius: 3 },
+});

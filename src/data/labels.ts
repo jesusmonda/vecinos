@@ -1,10 +1,8 @@
 export const incidentStatuses = {
-  open: 'Abierta',
   'in-progress': 'En curso',
   resolved: 'Resuelta',
 };
 
-export const incidentPriorities = { normal: 'Normal', high: 'Alta' };
 export const postCategories = { event: 'Evento', 'lost-and-found': 'Objetos perdidos', general: 'General' };
 export const documentCategories = { rules: 'Normas', bylaws: 'Estatutos', other: 'Otros' };
 export const eventCategories = {

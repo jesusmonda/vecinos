@@ -1,20 +1,20 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { ErrorText, Field, Select, Sheet } from '@/components/forms';
-import { Page, PageTitle } from '@/components/page';
+import { Page } from '@/components/page';
 import { color } from '@/components/theme';
 import { Button, Card, Empty, Row, Section, T } from '@/components/ui';
 import { visibleProperties } from '@/data/access';
 import type { Vehicle } from '@/data/model';
-import { useDemo } from '@/data/store';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
+import { useCreateSheet } from '@/data/use-create-sheet';
 import { id } from '@/data/time';
 
 function normalizePlate(plate: string) {
   return plate.normalize('NFKC').toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 
-function VehicleForm({ existing, close }: { existing?: Vehicle; close: () => void }) {
-  const { properties, change } = useDemo();
+function VehicleForm({ existing, close, change, properties }: { existing?: Vehicle; close: () => void; } & Pick<ScreenState, 'change' | 'properties'>) {
   const [plate, setPlate] = useState(existing?.plate ?? '');
   const [spot, setSpot] = useState(existing?.spot ?? '');
   const [propertyId, setPropertyId] = useState(existing?.propertyId ?? properties[0]?.id ?? '');
@@ -45,18 +45,17 @@ function VehicleForm({ existing, close }: { existing?: Vehicle; close: () => voi
   </Sheet>;
 }
 
-export default function VehiclesPage() {
-  const { data, role, properties, scope } = useDemo();
+export default function VehiclesPageScreen() {
+  const { change, data, properties, role, scope } = useScreenState();
   const [query, setQuery] = useState('');
   const [searched, setSearched] = useState('');
   const [editing, setEditing] = useState<Vehicle | 'new'>();
+  const { creating, closeCreate } = useCreateSheet();
   const communityProperties = visibleProperties(data, 'admin', scope);
   const visible = data.vehicles.filter(item => communityProperties.some(property => property.id === item.propertyId));
   const myVehicles = visible.filter(vehicle => properties.some(property => property.id === vehicle.propertyId));
   const match = visible.find(item => normalizePlate(item.plate) === searched);
   return <Page>
-    <PageTitle feature='vehicles' action={properties.length > 0 &&
-      <Button label="Registrar vehículo" icon="plus" onPress={() => setEditing('new')} />} />
     <Card style={{ padding: 15, gap: 11 }}>
       <Field label="Matrícula completa" placeholder="Ej. 1834 MBD" value={query} onChangeText={value => { setQuery(value); setSearched(''); }}
         autoCapitalize="characters" onSubmitEditing={() => setSearched(normalizePlate(query))} />
@@ -70,6 +69,7 @@ export default function VehiclesPage() {
       {myVehicles.length ? <Card>{myVehicles.map(vehicle => <Row key={vehicle.id} icon="truck" title={vehicle.plate} detail={`Plaza ${vehicle.spot}`} onPress={() => setEditing(vehicle)} />)}</Card>
         : <Empty title="Sin vehículos registrados" icon="truck" />}
     </Section>
-    {editing && <VehicleForm existing={editing === 'new' ? undefined : editing} close={() => setEditing(undefined)} />}
+    {(editing || (creating && properties.length > 0)) && <VehicleForm change={change} properties={properties} existing={editing === 'new' ? undefined : editing}
+      close={() => { setEditing(undefined); if (creating) closeCreate(); }} />}
   </Page>;
 }

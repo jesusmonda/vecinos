@@ -1,32 +1,30 @@
 import { useState } from 'react';
 import { View } from 'react-native';
 import { ErrorText, Field, Select, Sheet } from '@/components/forms';
-import { go } from '@/components/navigation';
-import { Page, PageTitle } from '@/components/page';
+import { Page } from '@/components/page';
 import { color } from '@/components/theme';
 import { Badge, Button, Card, Empty, Row, Section, T } from '@/components/ui';
-import { normalizeEmail, ownerEmail } from '@/data/access';
+import { normalizeEmail, ownerEmail, users } from '@/data/access';
 import type { Property, Tenant } from '@/data/model';
 import { tenantStatuses } from '@/data/labels';
-import { useDemo } from '@/data/store';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
+import { useCreateSheet } from '@/data/use-create-sheet';
 import { id } from '@/data/time';
 
 const emailPattern = /^[^@\s]+@[^@\s]+\.[^@\s]+$/;
 
-function PropertyForm({ property, close }: { property?: Property; close: () => void }) {
-  const { role, scope, change } = useDemo();
+function PropertyForm({ property, close, change, role, scope }: { property?: Property; close: () => void; } & Pick<ScreenState, 'change' | 'role' | 'scope'>) {
   const [label, setLabel] = useState(property?.label ?? '');
-  const [owner, setOwner] = useState(property?.owner ?? '');
   const [email, setEmail] = useState(property?.email ?? '');
   const [error, setError] = useState('');
   function save() {
     if (role !== 'admin') return;
-    if (!label.trim() || !owner.trim() || !emailPattern.test(email.trim())) {
-      setError('Introduce la vivienda, el nombre del titular y un correo válido.');
+    if (!label.trim() || !emailPattern.test(email.trim())) {
+      setError('Introduce la vivienda y un correo válido.');
       return;
     }
     const clean = normalizeEmail(email);
-    const record = { id: property?.id ?? id(), label: label.trim(), owner: clean === ownerEmail ? 'Lucía Martín' : owner.trim(), email: clean, scope };
+    const record = { id: property?.id ?? id(), label: label.trim(), owner: clean === ownerEmail ? users.owner.name : property && normalizeEmail(property.email) === clean ? property.owner : label.trim(), email: clean, scope };
     const success = change(data => {
       if (data.properties.some(item => item.id !== record.id && (item.scope ?? 'block') === scope && item.label.toLowerCase() === record.label.toLowerCase())) return 'Ya existe una vivienda con ese nombre.';
       return { ...data, properties: property ? data.properties.map(item => item.id === property.id ? record : item) : [...data.properties, record] };
@@ -35,16 +33,14 @@ function PropertyForm({ property, close }: { property?: Property; close: () => v
   }
   return <Sheet title={property ? 'Editar vivienda' : 'Incorporar vivienda'} close={close}>
     <Field label="Vivienda" placeholder="Ej. Bloque A · 2.º B" value={label} onChangeText={setLabel} maxLength={70} />
-    <Field label="Nombre del propietario" value={owner} onChangeText={setOwner} maxLength={80} />
-    <Field label="Correo del propietario" placeholder={ownerEmail} value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
-    <T variant="small" tint={color.muted}>Usa {ownerEmail} para vincular la vivienda a Lucía en la demo. Un titular puede tener varias viviendas.</T>
+    <Field label="Correo del propietario" placeholder="correo@ejemplo.com" value={email} onChangeText={setEmail} autoCapitalize="none" keyboardType="email-address" />
+    <T variant="small" tint={color.muted}>El correo vincula la vivienda al perfil del propietario.</T>
     <ErrorText message={error} />
     <Button label="Guardar vivienda" icon="check" onPress={save} />
   </Sheet>;
 }
 
-function TenantForm({ close }: { close: () => void }) {
-  const { properties, change, role } = useDemo();
+function TenantForm({ close, change, properties, role }: { close: () => void; } & Pick<ScreenState, 'change' | 'properties' | 'role'>) {
   const [propertyId, setPropertyId] = useState(properties[0]?.id ?? '');
   const [name, setName] = useState('');
   const [email, setEmail] = useState('');
@@ -73,22 +69,19 @@ function TenantForm({ close }: { close: () => void }) {
   </Sheet>;
 }
 
-export default function HousingPage() {
-  const { role, properties, data, change } = useDemo();
+export default function HousingPageScreen() {
+  const { change, data, properties, role, scope } = useScreenState();
   const [editing, setEditing] = useState<Property | 'new'>();
   const [inviting, setInviting] = useState(false);
+  const { creating, closeCreate } = useCreateSheet();
   const [removing, setRemoving] = useState<Tenant>();
   const tenants = data.tenants.filter(tenant => properties.some(property => property.id === tenant.propertyId));
   return <Page>
-    <PageTitle feature='properties' action={role === 'admin'
-      ? <Button label="Incorporar vivienda" icon="plus" onPress={() => setEditing('new')} />
-      : properties.length > 0 && <Button label="Invitar inquilino" icon="user-plus" onPress={() => setInviting(true)} />} />
     <Section title={role === 'admin' ? 'Padrón de viviendas' : 'Mis viviendas'}>
       {properties.length ? <Card>{properties.map(property => (
-        <Row key={property.id} icon="home" title={property.label} detail={role === 'admin' ? `${property.owner} · ${property.email}` : property.owner}
+        <Row key={property.id} icon="home" title={property.label}
           end={role === 'admin' ? <View style={{ alignItems: 'flex-end' }}>
             <Button label="Editar" variant="plain" icon="edit-2" onPress={() => setEditing(property)} />
-            <Button label="Notificar" variant="plain" icon="bell" onPress={() => go('notifications', property.id)} />
           </View> : undefined} />
       ))}</Card> : <Empty icon="home" title="Todavía no hay viviendas" />}
     </Section>
@@ -99,10 +92,11 @@ export default function HousingPage() {
             {role === 'owner' && <Button label="Retirar" variant="danger" onPress={() => setRemoving(tenant)} />}</View>} />
       ))}</Card> : <Empty icon="users" title="Todavía no hay inquilinos" />}
     </Section>
-    {editing && <PropertyForm property={editing === 'new' ? undefined : editing} close={() => setEditing(undefined)} />}
-    {inviting && <TenantForm close={() => setInviting(false)} />}
+    {(editing || (creating && role === 'admin')) && <PropertyForm change={change} role={role} scope={scope} property={editing === 'new' ? undefined : editing}
+      close={() => { setEditing(undefined); if (creating) closeCreate(); }} />}
+    {(inviting || (creating && role === 'owner')) && <TenantForm change={change} properties={properties} role={role} close={() => { setInviting(false); if (creating) closeCreate(); }} />}
     {removing && <Sheet title="Retirar inquilino" close={() => setRemoving(undefined)}>
-      <T>¿Quieres retirar el acceso de {removing.name} a esta vivienda?</T>
+      <T>¿Quieres retirar el acceso del inquilino a esta vivienda?</T>
       <Button label="Retirar acceso" variant="danger" onPress={() => {
         change(current => ({ ...current, tenants: current.tenants.filter(item => item.id !== removing.id) }), 'Inquilino retirado');
         setRemoving(undefined);

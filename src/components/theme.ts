@@ -1,10 +1,11 @@
 export const color = {
-  background: '#F6F7F2',
+  background: '#F5F5F3',
   white: '#FFFFFF',
-  text: '#1D2922',
-  muted: '#5D6A61',
-  subtle: '#6B766D',
-  line: '#E4E9E0',
+  text: '#202522',
+  muted: '#606761',
+  subtle: '#777E78',
+  line: '#D9DDD8',
+  border: '#E0E3DE',
   green: '#245740',
   greenDark: '#1D4735',
   mint: '#E6F0E2',
@@ -20,7 +21,6 @@ export const color = {
 };
 
 export const font = {
-  regular: 'Manrope_400Regular',
   medium: 'Manrope_500Medium',
   semibold: 'Manrope_600SemiBold',
   bold: 'Manrope_700Bold',

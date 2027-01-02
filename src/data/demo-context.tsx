@@ -1,52 +1,49 @@
-import AsyncStorage from '@react-native-async-storage/async-storage';
 import { createContext, useCallback, useContext, useEffect, useRef, useState, type PropsWithChildren } from 'react';
-import { users, visibleProperties, visibleScopes } from './access';
-import type { Collection, Collections, DemoData, Notice, Role, Scope } from './model';
-import { restoreSession, type Session } from './restore-session';
+import { unitLabel, users, visibleProperties, visibleScopes } from './access';
+import type { DemoData, Entry, Role, Scope } from './model';
 import { seedDemo } from './seed';
+import { completeExampleHistory } from './incident-history';
+import { addChatExamples, addDemoExamples, addHousingConversation } from './seed-extra';
+import { addReadNoticeExamples, addYearExamples } from './seed-year';
 
-const storageKey = 'patio.demo.v1';
+type Session = { data: DemoData; role: Role; scope: Scope };
 type Change = (data: DemoData) => DemoData | string;
-
-const initial = (): Session => ({ data: seedDemo(), role: 'owner', scope: 'global' });
-export function prependNotice(data: DemoData, notice: Notice): DemoData {
-  return { ...data, notices: [notice, ...data.notices] };
-}
-
-export function updateEntry<K extends Collection>(
-  data: DemoData, collection: K, id: string, patch: (entry: Collections[K][number]) => Collections[K][number],
-): DemoData {
-  const entries = data[collection] as Collections[K][number][];
-  return { ...data, [collection]: entries.map(entry => entry.id === id ? patch(entry) : entry) };
-}
-
-export function appendEntry<K extends Collection>(data: DemoData, collection: K, entry: Collections[K][number]): DemoData {
-  return { ...data, [collection]: [entry, ...data[collection]] };
-}
+const initial = (): Session => {
+  const data = addReadNoticeExamples(addYearExamples(addChatExamples(addHousingConversation(addDemoExamples(seedDemo())))));
+  function withHouseAuthor<T extends Entry>(entry: T): T {
+    const house = visibleProperties(data, 'admin', entry.scope).find(property => property.owner === entry.author)
+      ?? data.properties.find(property => property.owner === entry.author);
+    return house ? { ...entry, author: unitLabel(house.label) } : entry;
+  }
+  const posts = data.posts.map(withHouseAuthor).map(post => {
+    if (post.category !== 'event') return post;
+    const houses = visibleProperties(data, 'admin', post.scope);
+    return {
+      ...post,
+      endDate: post.endDate ?? (post.date ? new Date(new Date(post.date).getTime() + 90 * 60 * 1000).toISOString() : undefined),
+      attendance: post.attendance ?? houses.slice(0, 3).map((house, index) => ({ propertyId: house.id, attending: index !== 2 })),
+    };
+  });
+  return { data: {
+    ...data, posts,
+    events: data.events.map(withHouseAuthor),
+    incidents: data.incidents.map(withHouseAuthor).map(completeExampleHistory),
+    circulars: data.circulars.map(withHouseAuthor),
+    alerts: data.alerts.map(withHouseAuthor),
+    meetings: data.meetings.map(withHouseAuthor),
+    polls: data.polls.map(withHouseAuthor),
+    documents: data.documents.map(withHouseAuthor),
+  }, role: 'owner', scope: 'global' };
+};
 
 function useSessionState() {
   const [session, setSession] = useState(initial);
-  const [ready, setReady] = useState(false);
   const [message, setMessage] = useState('');
   const current = useRef(session);
-  const pendingWrite = useRef(Promise.resolve());
   const messageTimer = useRef<ReturnType<typeof setTimeout> | null>(null);
 
-  useEffect(() => {
-    let active = true;
-    AsyncStorage.getItem(storageKey).then(value => {
-      if (!active || !value) return;
-      const saved = restoreSession(value);
-      if (!saved.data?.communities || !users[saved.role] || !saved.data.communities[saved.scope]) return;
-      current.current = saved;
-      setSession(saved);
-    }).catch(() => undefined).finally(() => {
-      if (active) setReady(true);
-    });
-    return () => {
-      active = false;
-      if (messageTimer.current) clearTimeout(messageTimer.current);
-    };
+  useEffect(() => () => {
+    if (messageTimer.current) clearTimeout(messageTimer.current);
   }, []);
 
   const toast = useCallback((text: string) => {
@@ -58,10 +55,7 @@ function useSessionState() {
   const save = useCallback((next: Session) => {
     current.current = next;
     setSession(next);
-    pendingWrite.current = pendingWrite.current.then(
-      () => AsyncStorage.setItem(storageKey, JSON.stringify(next)),
-    ).catch(() => toast('No se pudieron guardar los cambios en este dispositivo.'));
-  }, [toast]);
+  }, []);
 
   const change = useCallback((apply: Change, success?: string) => {
     const next = apply(current.current.data);
@@ -75,7 +69,7 @@ function useSessionState() {
   }, [save, toast]);
 
   return {
-    ...session, ready, message, toast, change,
+    ...session, message, toast, change,
     user: users[session.role],
     community: session.data.communities[session.scope],
     properties: visibleProperties(session.data, session.role, session.scope),

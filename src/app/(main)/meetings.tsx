@@ -1,44 +1,45 @@
-import { inScope } from '@/data/access';
 import { useState } from 'react';
+import { inScope, unitLabel } from '@/data/access';
 import { View } from 'react-native';
 import { DateAndTime } from '@/components/date-field';
 import { Discussion } from '@/components/discussion';
-import { AddEntryButton, EntryForm, EntryList, EntrySummary } from '@/components/entries';
+import { EntryForm, EntryList, EntrySummary } from '@/components/entries';
 import { Attachments, ErrorText, Field, FileField, Sheet } from '@/components/forms';
 import { go } from '@/components/navigation';
-import { Page, PageTitle } from '@/components/page';
+import { Page } from '@/components/page';
 import { color } from '@/components/theme';
 import { Badge, Button, Card, Row, Section, T } from '@/components/ui';
 import type { Attachment, Meeting } from '@/data/model';
 import { activateNotifications, scheduleNotice } from '@/data/notifications';
-import { updateEntry, useDemo } from '@/data/store';
-import { atDay, dateTime, dayKey, offsetDay } from '@/data/time';
+import { updateEntry } from '@/data/entries';
+import { InlineBack } from '@/components/navigation';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
+import { atDay, dateTime, dayKey, id, now, offsetDay } from '@/data/time';
 import { useEntries } from '@/data/use-entries';
 
-export default function MeetingsPage() {
-  const { entries, selected, canCreate, creating, open, close, publish } = useEntries('meetings');
+export default function MeetingsPageScreen() {
+  const { change, data, properties, role, scope, toast, user } = useScreenState();
+  const { entries, selected, creating, close, publish } = useEntries('meetings', { data, scope, role, change });
 
-  return <Page key={selected?.id}>
+  return <><InlineBack /><Page key={selected?.id}>
     {selected ? <>
-      <EntrySummary kind="meetings" entry={selected} />
-      <MeetingDetail key={selected.id} meeting={selected} />
+      <EntrySummary houses={data.properties} kind="meetings" entry={selected} />
+      <MeetingDetail change={change} data={data} properties={properties} role={role} scope={scope} toast={toast} user={user} key={selected.id} meeting={selected} />
     </> : <>
-      <PageTitle feature="meetings" action={canCreate && <AddEntryButton kind="meetings" onPress={open} />} />
-      <EntryList kind="meetings" entries={entries} detail={meeting => dateTime(meeting.date)} />
-      {creating && <MeetingForm close={close} publish={meeting => publish(meeting, { text: meeting.text, mobile: true })} />}
+      <EntryList kind="meetings" entries={entries} detail={meeting => `${dateTime(meeting.date)} · ${meeting.place}`} />
+      {creating && <MeetingForm properties={properties} data={data} scope={scope} user={user} close={close} publish={meeting => publish(meeting, { text: meeting.text, mobile: true })} />}
     </>}
-  </Page>;
+  </Page></>;
 }
 
-function MeetingForm({ close, publish }: { close: () => void; publish: (meeting: Meeting) => void }) {
-  const { data, scope } = useDemo();
+function MeetingForm({ close, publish, data, scope, user , properties }: { close: () => void; publish: (meeting: Meeting) => void; } & Pick<ScreenState, 'data' | 'scope' | 'user'> & { properties: ScreenState['properties'] }) {
   const polls = inScope(data.polls, scope);
   const [date, setDate] = useState(() => atDay(offsetDay(1), '19:00').toISOString());
   const [place, setPlace] = useState('');
   const [agenda, setAgenda] = useState('');
   const [pollIds, setPollIds] = useState<string[]>([]);
 
-  return <EntryForm kind="meetings" close={close} submit={entry => {
+  return <EntryForm properties={properties} scope={scope} user={user} kind="meetings" close={close} submit={entry => {
     if (!place.trim()) return 'Indica el lugar.';
     if (!agenda.trim()) return 'Añade el orden del día.';
     publish({ ...entry, date, place: place.trim(), agenda: agenda.trim(), attendance: [], pollIds });
@@ -57,8 +58,7 @@ function MeetingForm({ close, publish }: { close: () => void; publish: (meeting:
   </EntryForm>;
 }
 
-function RecordAttendance({ meeting, close }: { meeting: Meeting; close: () => void }) {
-  const { properties, change } = useDemo();
+function RecordAttendance({ meeting, close, change, properties }: { meeting: Meeting; close: () => void; } & Pick<ScreenState, 'change' | 'properties'>) {
   const [present, setPresent] = useState(meeting.attendance);
   const [conclusions, setConclusions] = useState(meeting.conclusions ?? '');
   const [minutes, setMinutes] = useState<Attachment[]>(meeting.minutes ?? []);
@@ -78,7 +78,7 @@ function RecordAttendance({ meeting, close }: { meeting: Meeting; close: () => v
     <T variant="title">Propiedades asistentes · {present.length}</T>
     {properties.map(property => {
       const selected = present.includes(property.id);
-      return <Button key={property.id} icon={selected ? 'check' : 'plus'} label={`${property.label} · ${property.owner}`}
+      return <Button key={property.id} icon={selected ? 'check' : 'plus'} label={unitLabel(property.label)}
         variant={selected ? 'solid' : 'outline'}
         onPress={() => setPresent(selected ? present.filter(item => item !== property.id) : [...present, property.id])} />;
     })}
@@ -92,8 +92,7 @@ function RecordAttendance({ meeting, close }: { meeting: Meeting; close: () => v
   </Sheet>;
 }
 
-function MeetingDetail({ meeting }: { meeting: Meeting }) {
-  const { data, role, scope, toast } = useDemo();
+function MeetingDetail({ meeting, change, data, properties, role, scope, toast, user }: { meeting: Meeting; } & Pick<ScreenState, 'change' | 'data' | 'properties' | 'role' | 'scope' | 'toast' | 'user'>) {
   const [editing, setEditing] = useState(false);
   const [reminderSet, setReminderSet] = useState(false);
   const future = new Date(meeting.date).getTime() > Date.now();
@@ -103,7 +102,7 @@ function MeetingDetail({ meeting }: { meeting: Meeting }) {
 
   async function remind() {
     try {
-      if (!(await activateNotifications())) { toast('Activa las notificaciones de Patio en un dispositivo móvil.'); return; }
+      if (!(await activateNotifications())) { toast('Activa las notificaciones de la aplicación en un dispositivo móvil.'); return; }
       const start = new Date(meeting.date).getTime();
       const scheduledTime = Math.max(start - 60 * 60 * 1000, Date.now() + 1000);
       if (scheduledTime >= start) { toast('La junta está a punto de empezar.'); return; }
@@ -136,7 +135,12 @@ function MeetingDetail({ meeting }: { meeting: Meeting }) {
           <T tint={color.muted}>El acta estará disponible cuando la publique administración.</T>}
       </Card>
     </Section>
-    <Discussion collection='meetings' entryId={meeting.id} comments={meeting.comments} allow={future} />
-    {editing && <RecordAttendance meeting={meeting} close={() => setEditing(false)} />}
+    <Discussion houses={data.properties} collection="meetings" comments={meeting.comments} allow={future} onAdd={text => {
+      const comment = { id: id(), author: user.name, text, at: now() };
+      change(current => updateEntry(current, 'meetings', meeting.id, entry => ({
+        ...entry, comments: [...(entry.comments ?? []), comment],
+      })));
+    }} />
+    {editing && <RecordAttendance change={change} properties={properties} meeting={meeting} close={() => setEditing(false)} />}
   </>;
 }

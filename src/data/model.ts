@@ -1,5 +1,5 @@
 import type { menu } from './catalog';
-import type { documentCategories, eventCategories, incidentPriorities, incidentStatuses, movementCategories, postCategories, receiptStatuses, tenantStatuses } from './labels';
+import type { documentCategories, eventCategories, incidentStatuses, movementCategories, postCategories, receiptStatuses, tenantStatuses } from './labels';
 
 export type Role = 'owner' | 'admin';
 export type Scope = 'global' | 'block' | `global-${string}` | `block-${string}`;
@@ -29,6 +29,7 @@ export type Entry = {
 };
 
 export type Circular = Entry & { readers: string[] };
+export type Alert = Entry & { location?: string; schedule?: string };
 export type Meeting = Entry & {
   date: string;
   place: string;
@@ -47,19 +48,20 @@ export type Poll = Entry & {
   anonymous: boolean;
   namedVotes?: Record<string, number>;
 };
-export type Post = Entry & { category: keyof typeof postCategories; date?: string };
+export type Post = Entry & { category: keyof typeof postCategories; date?: string; endDate?: string; attendance?: { propertyId: string; attending: boolean }[] };
+export type IncidentUpdate = Comment & { status: IncidentStatus };
+
 export type Incident = Entry & {
   place: string;
   status: IncidentStatus;
-  priority: keyof typeof incidentPriorities;
-  history: Comment[];
+  history: IncidentUpdate[];
 };
 export type CalendarEntry = Entry & { date: string; category: EventKind };
 export type CommunityDocument = Entry & { category: keyof typeof documentCategories };
 
 export type Collections = {
   circulars: Circular[];
-  alerts: Entry[];
+  alerts: Alert[];
   meetings: Meeting[];
   polls: Poll[];
   posts: Post[];
@@ -80,13 +82,14 @@ export type Receipt = {
   amount: number; status: keyof typeof receiptStatuses; reference: string;
 };
 export type Message = { id: string; sender: string; text: string; at: string };
-export type Thread = { id: string; scope: Scope; title: string; propertyId?: string; icon: string; messages: Message[] };
+export type Thread = { id: string; scope: Scope; title: string; propertyId?: string; participants?: string[]; icon: string; messages: Message[]; readThrough?: Partial<Record<Role, string>> };
 export type Notice = {
   id: string; scope: Scope; title: string; text: string; at: string; feature: Feature;
   targetId?: string; propertyId?: string; readBy: string[];
 };
-export type Contact = { id: string; scope: Scope; name: string; role: string; phone: string; icon: string };
+export type Contact = { id: string; scope: Scope; name: string; role: string; phones: string[]; icon: string };
 export type DemoData = Collections & {
+  subscriptions?: Partial<Record<Scope, { cancelAt: string | null }>>;
   communities: Record<Scope, Community>;
   properties: Property[];
   tenants: Tenant[];

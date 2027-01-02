@@ -1,18 +1,18 @@
-import { useLocalSearchParams } from 'expo-router';
 import { useState } from 'react';
+import { useLocalSearchParams } from 'expo-router';
 import { Pressable, StyleSheet, View } from 'react-native';
 import { DateAndTime } from '@/components/date-field';
-import { AddEntryButton, EntryForm } from '@/components/entries';
+import { EntryForm } from '@/components/entries';
 import { Select, options } from '@/components/forms';
 import { go } from '@/components/navigation';
-import { Page, PageTitle } from '@/components/page';
+import { Page } from '@/components/page';
 import { color } from '@/components/theme';
 import { Badge, Card, Empty, IconButton, Row, Section, T } from '@/components/ui';
 import { calendarItems } from '@/data/calendar';
 import { menu } from '@/data/catalog';
 import { calendarCategories, eventCategories } from '@/data/labels';
 import type { CalendarEntry, EventKind } from '@/data/model';
-import { useDemo } from '@/data/store';
+import { useScreenState, type ScreenState } from '@/data/use-screen-state';
 import { atDay, dayKey, formatDate, offsetDay } from '@/data/time';
 import { useEntries } from '@/data/use-entries';
 
@@ -49,20 +49,19 @@ function MonthGrid({ month, days, selected, select, move }: {
   </Card>;
 }
 
-export default function CalendarPage() {
+export default function CalendarPageScreen() {
+  const { change, data, role, scope, user , properties } = useScreenState();
   const { target } = useLocalSearchParams<{ target?: string }>();
-  return <CalendarContent key={target} target={target} />;
+  return <CalendarContent properties={properties} change={change} data={data} role={role} scope={scope} user={user} key={target} target={target} />;
 }
 
-function CalendarContent({ target }: { target?: string }) {
-  const { scope, data, role } = useDemo();
+function CalendarContent({ target, change, data, role, scope, user , properties }: { target?: string; } & Pick<ScreenState, 'change' | 'data' | 'role' | 'scope' | 'user'> & { properties: ScreenState['properties'] }) {
   const items = calendarItems(data, scope, role);
   const targetItem = items.find(item => item.id === target);
   const [selected, setSelected] = useState(() => targetItem ? dayKey(new Date(targetItem.date)) : dayKey());
   const [month, setMonth] = useState(() => atDay(selected));
-  const { canCreate, creating, open, close, publish } = useEntries('events');
+  const { creating, close, publish } = useEntries('events', { data, scope, role, change });
   const selectedItems = items.filter(item => dayKey(new Date(item.date)) === selected);
-  const upcoming = items.filter(item => new Date(item.date).getTime() >= Date.now()).slice(0, 7);
   const days = new Set(items.map(item => dayKey(new Date(item.date))));
   function move(offset: number) {
     const next = new Date(month.getFullYear(), month.getMonth() + offset, 1);
@@ -70,7 +69,6 @@ function CalendarContent({ target }: { target?: string }) {
     setSelected(dayKey(next));
   }
   return <Page>
-    <PageTitle feature="calendar" action={canCreate && <AddEntryButton kind="events" onPress={open} />} />
     <MonthGrid month={month} selected={selected} days={days} select={setSelected} move={move} />
     <Section title={formatDate(selected, { weekday: 'long', day: 'numeric', month: 'long' })}>
       {!selectedItems.length ? <Empty title="Sin eventos para este día" icon="calendar" /> : <Card>
@@ -80,24 +78,15 @@ function CalendarContent({ target }: { target?: string }) {
           onPress={item.feature === 'calendar' ? undefined : () => go(item.feature, item.id)} />)}
       </Card>}
     </Section>
-    {!!upcoming.length && <Section title="Próximos eventos">
-      <Card>{upcoming.map(item => <Row key={item.id} icon={menu[item.feature].icon} title={item.title}
-        detail={`${formatDate(item.date)} · ${calendarCategories[item.category]}`}
-        onPress={() => {
-          const date = new Date(item.date);
-          setMonth(date);
-          setSelected(dayKey(date));
-        }} />)}</Card>
-    </Section>}
-    {creating && <EventForm close={close} publish={publish} />}
+    {creating && <EventForm properties={properties} scope={scope} user={user} close={close} publish={publish} />}
   </Page>;
 }
 
-function EventForm({ close, publish }: { close: () => void; publish: (event: CalendarEntry) => void }) {
+function EventForm({ close, publish, scope, user , properties }: { close: () => void; publish: (event: CalendarEntry) => void; } & Pick<ScreenState, 'scope' | 'user'> & { properties: ScreenState['properties'] }) {
   const [category, setCategory] = useState<EventKind>('maintenance');
   const [date, setDate] = useState(() => atDay(offsetDay(1), '18:00').toISOString());
 
-  return <EntryForm kind="events" close={close} attachment="none" submit={entry => publish({ ...entry, category, date })}>
+  return <EntryForm properties={properties} scope={scope} user={user} kind="events" close={close} attachment="none" submit={entry => publish({ ...entry, category, date })}>
     <Select label="Tipo de evento" value={category} onChange={setCategory} options={options(eventCategories)} />
     <DateAndTime value={date} onChange={setDate} />
   </EntryForm>;

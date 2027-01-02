@@ -1,36 +1,51 @@
 import { useState, type PropsWithChildren } from 'react';
-import { Host as NativeHost, Picker } from '@expo/ui';
-import {
-  KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View,
-  useWindowDimensions, type TextInputProps,
-} from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import MaterialCommunityIcons from '@expo/vector-icons/MaterialCommunityIcons';
+import { KeyboardAvoidingView, Modal, Platform, Pressable, ScrollView, StyleSheet, TextInput, View, type TextInputProps } from 'react-native';
+import { SafeAreaView, useSafeAreaInsets } from 'react-native-safe-area-context';
 import { pickAttachment, openAttachment } from '@/data/files';
 import type { Attachment } from '@/data/model';
-import { useDemo } from '@/data/store';
+import { useDemo } from '@/data/demo-context';
 import { color, font } from './theme';
-import { Button, IconButton, Row, T } from './ui';
+import { Button, Icon, IconButton, IconTile, Row, T } from './ui';
 
 export function Field({ label, style, multiline, ...input }: TextInputProps & { label: string }) {
   return <View style={{ gap: 6 }}>
     <T variant="small">{label}</T>
-    <TextInput
-      {...input} multiline={multiline} accessibilityLabel={label} placeholderTextColor={color.subtle}
-      style={[styles.field, multiline && { minHeight: 91, textAlignVertical: 'top', paddingTop: 11 }, style]}
-    />
+    <TextInput {...input} multiline={multiline} accessibilityLabel={label} placeholderTextColor={color.subtle}
+      style={[styles.field, multiline && styles.multiline, style]} />
   </View>;
 }
 
 export function Select<TValue extends string>({ label, value, options, onChange }: {
   label: string; value: TValue; options: { value: TValue; label: string }[]; onChange: (value: TValue) => void;
 }) {
-  return <View style={{ gap: 8 }}>
+  const [open, setOpen] = useState(false);
+  const selected = options.find(option => option.value === value);
+  return <View style={{ gap: 6 }}>
     <T variant="small">{label}</T>
-    <NativeHost seedColor={color.green} style={{ width: '100%', height: 48 }}>
-      <Picker selectedValue={value} onValueChange={onChange} accessibilityLabel={label}>
-        {options.map(option => <Picker.Item key={option.value} value={option.value} label={option.label} />)}
-      </Picker>
-    </NativeHost>
+    <Pressable accessibilityRole="button" accessibilityLabel={label} accessibilityValue={{ text: selected?.label ?? 'Seleccionar' }}
+      onPress={() => setOpen(true)} style={styles.select}>
+      <T style={{ flex: 1 }} numberOfLines={1} tint={selected ? color.text : color.subtle}>{selected?.label ?? 'Seleccionar'}</T>
+      <Icon name="chevron-down" size={18} tint={color.muted} />
+    </Pressable>
+    <Modal visible={open} transparent animationType="fade" onRequestClose={() => setOpen(false)}>
+      <SafeAreaView style={styles.selectOverlay}>
+        <Pressable accessibilityRole="button" accessibilityLabel="Cerrar opciones" onPress={() => setOpen(false)} style={StyleSheet.absoluteFill} />
+        <View style={styles.selectDialog} accessibilityViewIsModal>
+          <View style={styles.selectHeading}>
+            <T variant="section" style={{ flex: 1 }}>{label}</T>
+            <IconButton icon="x" label="Cerrar" onPress={() => setOpen(false)} />
+          </View>
+          <ScrollView bounces={false} alwaysBounceVertical={false} keyboardShouldPersistTaps="handled">
+            {options.map(option => <Pressable key={option.value} accessibilityRole="radio" accessibilityState={{ checked: option.value === value }}
+              onPress={() => { onChange(option.value); setOpen(false); }} style={styles.option}>
+              <T style={{ flex: 1 }}>{option.label}</T>
+              {option.value === value && <Icon name="check" size={18} tint={color.green} />}
+            </Pressable>)}
+          </ScrollView>
+        </View>
+      </SafeAreaView>
+    </Modal>
   </View>;
 }
 
@@ -39,28 +54,16 @@ export function options<T extends string>(labels: Record<T, string>) {
 }
 
 export function Sheet({ title, close, children }: PropsWithChildren<{ title: string; close: () => void }>) {
-  const { width } = useWindowDimensions();
-  const wide = width >= 700;
-  if (Platform.OS === 'ios') return <Modal visible animationType="slide" presentationStyle="pageSheet" allowSwipeDismissal onRequestClose={close}>
-    <SafeAreaView style={styles.nativeSheet} edges={['top', 'bottom']}>
-      <KeyboardAvoidingView behavior="padding" style={{ flex: 1 }}>
+  const { bottom } = useSafeAreaInsets();
+  return <Modal visible transparent animationType="slide" onRequestClose={close}>
+    <SafeAreaView style={styles.overlay} edges={['top']}>
+      <Pressable accessibilityRole="button" accessibilityLabel="Cerrar diálogo" onPress={close} style={StyleSheet.absoluteFill} />
+      <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} style={styles.sheet}>
         <View style={styles.sheetHeading}>
           <T variant="section" accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
           <IconButton icon="x" label="Cerrar" onPress={close} />
         </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
-      </KeyboardAvoidingView>
-    </SafeAreaView>
-  </Modal>;
-  return <Modal visible animationType={wide ? 'fade' : 'slide'} transparent onRequestClose={close}>
-    <SafeAreaView style={[styles.overlay, wide && styles.center]}>
-      <Pressable accessibilityLabel="Cerrar diálogo" onPress={close} style={StyleSheet.absoluteFill} />
-      <KeyboardAvoidingView style={[styles.sheet, wide && styles.sheetWide]}>
-        <View style={styles.sheetHeading}>
-          <T variant="section" accessibilityRole="header" style={{ flex: 1 }}>{title}</T>
-          <IconButton icon="x" label="Cerrar" onPress={close} />
-        </View>
-        <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={styles.sheetContent}>{children}</ScrollView>
+        <ScrollView bounces={false} alwaysBounceVertical={false} keyboardShouldPersistTaps="handled" contentContainerStyle={[styles.sheetContent, { paddingBottom: 19 + bottom }]}>{children}</ScrollView>
       </KeyboardAvoidingView>
     </SafeAreaView>
   </Modal>;
@@ -69,12 +72,20 @@ export function Sheet({ title, close, children }: PropsWithChildren<{ title: str
 export function Attachments({ files }: { files?: Attachment[] }) {
   const { toast } = useDemo();
   if (!files?.length) return null;
-  return <View style={{ gap: 6 }}>
-    {files.map((file, index) => <View key={`${file.name}-${index}`} style={styles.attachment}>
-      <Row icon={file.image ? 'image' : 'file-text'} title={file.name}
-        detail={file.image ? 'Imagen adjunta' : 'Documento PDF'}
-        onPress={() => void openAttachment(file).catch(() => toast('No se pudo abrir el archivo.'))} />
-    </View>)}
+  return <View style={styles.fileList}>
+    {files.map((file, index) => <Pressable key={`${file.name}-${index}`} accessibilityRole="button"
+      accessibilityLabel={`Abrir ${file.name}`}
+      onPress={() => void openAttachment(file).catch(() => toast('No se pudo abrir el archivo.'))}
+      style={({ pressed }) => [styles.fileRow, pressed && { opacity: 0.65 }]}>
+      {file.image ? <IconTile icon="image" tone="blue" size={40} /> : <View style={styles.pdfIcon}>
+        <MaterialCommunityIcons name="file-pdf-box" size={24} color={color.redInk} accessible={false} />
+      </View>}
+      <View style={styles.fileText}>
+        <T variant="title" numberOfLines={2}>{file.name}</T>
+        <T variant="small" tint={color.muted}>{file.image ? 'Imagen adjunta' : 'Documento PDF'}</T>
+      </View>
+      <Icon name="chevron-right" size={17} tint={color.subtle} />
+    </Pressable>)}
   </View>;
 }
 
@@ -108,13 +119,21 @@ export function ErrorText({ message }: { message: string }) {
 }
 
 const styles = StyleSheet.create({
-  field: { minHeight: 45, borderWidth: 1, borderColor: color.line, backgroundColor: color.white, borderRadius: 10, paddingHorizontal: 13, fontFamily: font.medium, color: color.text, fontSize: 14 },
-  nativeSheet: { flex: 1, backgroundColor: color.background },
-  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(23,39,30,0.44)' },
-  center: { alignItems: 'center', justifyContent: 'center', padding: 24 },
-  sheet: { maxHeight: '93%', borderTopLeftRadius: 22, borderTopRightRadius: 22, backgroundColor: color.white },
-  sheetWide: { width: 580, maxHeight: '90%', borderRadius: 20 },
-  sheetHeading: { paddingHorizontal: 19, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: 1, borderColor: color.line },
+  field: { minHeight: 48, borderWidth: 1, borderColor: color.line, backgroundColor: color.white, borderRadius: 10, paddingHorizontal: 13, paddingVertical: 10, fontFamily: font.medium, color: color.text, fontSize: 14 },
+  multiline: { minHeight: 100, textAlignVertical: 'top' },
+  select: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 13, borderRadius: 10, borderWidth: 1, borderColor: color.line, backgroundColor: color.white },
+  selectOverlay: { flex: 1, justifyContent: 'center', padding: 20, backgroundColor: 'rgba(0,0,0,0.4)' },
+  selectDialog: { maxHeight: '75%', width: '100%', maxWidth: 480, alignSelf: 'center', borderRadius: 16, backgroundColor: color.white, overflow: 'hidden' },
+  selectHeading: { flexDirection: 'row', alignItems: 'center', padding: 16, gap: 8, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
+  option: { minHeight: 48, flexDirection: 'row', alignItems: 'center', gap: 8, paddingHorizontal: 16, paddingVertical: 12 },
+  overlay: { flex: 1, justifyContent: 'flex-end', backgroundColor: 'rgba(0,0,0,0.4)' },
+  sheet: { maxHeight: '92%', backgroundColor: color.white, borderTopLeftRadius: 20, borderTopRightRadius: 20, overflow: 'hidden' },
+  sheetHeading: { paddingHorizontal: 19, paddingVertical: 12, flexDirection: 'row', alignItems: 'center', gap: 10, borderBottomWidth: StyleSheet.hairlineWidth, borderColor: color.line },
   sheetContent: { padding: 19, gap: 15 },
   attachment: { borderRadius: 11, overflow: 'hidden', borderWidth: 1, borderColor: color.line },
+  fileList: { gap: 4 },
+  fileRow: { flexDirection: 'row', alignItems: 'center', gap: 12, padding: 10,
+    borderWidth: StyleSheet.hairlineWidth, borderColor: color.line, borderRadius: 13 },
+  pdfIcon: { width: 40, height: 40, borderRadius: 12, alignItems: 'center', justifyContent: 'center', backgroundColor: color.red },
+  fileText: { flex: 1, gap: 2 },
 });

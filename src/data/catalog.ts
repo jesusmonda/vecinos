@@ -7,7 +7,7 @@ export const menu = {
   polls: { title: 'Encuestas', icon: 'bar-chart-2', detail: 'Votaciones de la comunidad y resultados históricos.' },
   calendar: { title: 'Calendario', icon: 'calendar', detail: 'Juntas, mantenimiento, eventos y reservas de tu comunidad.' },
   posts: { title: 'Publicaciones', icon: 'layout', detail: 'El tablón de la comunidad para planes, noticias y objetos perdidos.' },
-  chats: { title: 'Chat vecinal', icon: 'message-circle', detail: 'Conversaciones con tus vecinos.' },
+  chats: { title: 'Chat', icon: 'message-circle', detail: 'Conversaciones con tus vecinos.' },
   'private-chat': { title: 'Chat privado', icon: 'lock', detail: 'Conversaciones por vivienda con administración.' },
   incidents: { title: 'Incidencias', icon: 'tool', detail: 'Comunica una avería y sigue su evolución.' },
   reservations: { title: 'Reservas', icon: 'clock', detail: 'Reserva por horas las instalaciones de la urbanización.' },
@@ -17,8 +17,9 @@ export const menu = {
   finances: { title: 'Finanzas', icon: 'pie-chart', detail: 'Consulta el saldo, los ingresos y los gastos de la comunidad.' },
   receipts: { title: 'Recibos', icon: 'credit-card', detail: 'Cuotas, cargos e histórico por propiedad.' },
   properties: { title: 'Viviendas', icon: 'grid', detail: 'Propiedades, titulares e invitaciones de inquilinos.' },
-  assistant: { title: 'Asistente de Patio', icon: 'zap', detail: 'Consulta la información disponible en tu comunidad.' },
-  notifications: { title: 'Notificaciones', icon: 'bell', detail: 'Avisos, comunicaciones nuevas y mensajes por vivienda.' },
+  subscription: { title: 'Suscripción', icon: 'credit-card', detail: 'Gestiona la suscripción de la comunidad.' },
+  assistant: { title: 'Asistente', icon: 'zap', detail: 'Consulta la información disponible en tu comunidad.' },
+  notifications: { title: 'Notificaciones', icon: 'bell', detail: 'Avisos y comunicaciones de la comunidad.' },
 };
 
 export const scopeFeatures = {
@@ -29,7 +30,7 @@ export const scopeFeatures = {
 export const menuGroups: { name: string; keys: Feature[] }[] = [
   { name: 'COMUNIDAD', keys: ['circulars', 'calendar', 'incidents', 'reservations', 'meetings', 'polls'] },
   { name: 'CONVIVENCIA', keys: ['posts', 'chats', 'vehicles', 'private-chat'] },
-  { name: 'GESTIÓN', keys: ['documents', 'contacts', 'finances', 'receipts', 'properties'] },
+  { name: 'GESTIÓN', keys: ['documents', 'contacts', 'finances', 'receipts', 'properties', 'subscription'] },
 ];
 
 export const spaces: Space[] = [

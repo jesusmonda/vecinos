@@ -27,6 +27,18 @@ export function dateTime(date: string) {
   return formatDate(date, { day: 'numeric', month: 'short', hour: '2-digit', minute: '2-digit' });
 }
 
+export function relativeTime(value: string | Date, now = Date.now()) {
+  const date = typeof value === 'string' && value.length === 10 ? atDay(value, '00:00') : new Date(value);
+  const elapsed = now - date.getTime();
+  if (!Number.isFinite(elapsed)) return '';
+  const minutes = Math.floor(Math.abs(elapsed) / 60_000);
+  if (minutes < 1) return 'Ahora';
+  const amount = minutes < 60 ? minutes : minutes < 1440 ? Math.floor(minutes / 60)
+    : minutes < 525600 ? Math.floor(minutes / 1440) : Math.floor(minutes / 525600);
+  const unit = minutes < 60 ? 'm' : minutes < 1440 ? 'h' : minutes < 525600 ? 'd' : 'a';
+  return elapsed < 0 ? `en ${amount}${unit}` : `${amount}${unit}`;
+}
+
 export function id() {
   return `${Date.now().toString(36)}-${Math.random().toString(36).slice(2, 10)}`;
 }
